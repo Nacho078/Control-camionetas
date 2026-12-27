@@ -29,7 +29,23 @@ function field(label,value){let lines=wrap(value,W-2*M-22,'26px sans-serif');ens
 page(CONFIG.title);for(let s of CONFIG.sections){section(s.title);for(let f of s.fields){let v=d[f.key];if(f.type==='date')v=displayDate(v);if(['kmStart','kmEnd'].includes(f.key))v=fmt(v)+' km';field(f.label,v)}if(s.fields.some(f=>f.key==='kmEnd'))field('Distancia recorrida',fmt(Number(d.kmEnd)-Number(d.kmStart))+' km')}
 field('Confirmación','Información confirmada por el conductor.');page('Registro fotográfico');let gap=24,w=(W-2*M-gap)/2,h=360;for(let i=0;i<CONFIG.photos.length;i+=2){ensure(h+75);for(let j=0;j<2&&i+j<CONFIG.photos.length;j++){let k=i+j,x=M+j*(w+gap);ctx.fillStyle='#155c51';ctx.font='bold 23px sans-serif';ctx.fillText(CONFIG.photos[k],x,y+26,w);ctx.fillStyle='#edf2f1';ctx.fillRect(x,y+42,w,h);if(pics[k]){let im=await loadImage(pics[k]),scale=Math.min(w/im.naturalWidth,h/im.naturalHeight);ctx.drawImage(im,x+(w-im.naturalWidth*scale)/2,y+42+(h-im.naturalHeight*scale)/2,im.naturalWidth*scale,im.naturalHeight*scale)}else{ctx.fillStyle='#546b69';ctx.font='23px sans-serif';ctx.fillText('Sin fotografía',x+20,y+42+h/2)}}y+=h+70}return jpegPDF(pages)}
 form.addEventListener('input',()=>{update();clearOutput()});form.addEventListener('change',update);el('plate').addEventListener('change',()=>{el('plate').value=norm(el('plate').value);update()});form.onsubmit=async e=>{e.preventDefault();if(busy)return;update();if(!form.reportValidity())return;let d=read(),missing=CONFIG.photos.length-Object.keys(photos).length;if(missing&&!String(d.observations||'').trim()){toast('Indica en observaciones el motivo de las fotografías faltantes.');el('observations')?.focus();return}clearOutput();$('generate').disabled=true;$('reset').disabled=true;try{let b=await makePDF(d,{...photos}),name=`Entrega_${d.plate}_${d.date}_${d.shift}.pdf`;blobURL=URL.createObjectURL(b);let a=node('a','Guardar / descargar PDF','button');a.href=blobURL;a.download=name;let out=$('output'),act=node('div',undefined,'actions');act.append(a);let file=typeof File!=='undefined'?new File([b],name,{type:'application/pdf'}):null;if(file&&navigator.canShare?.({files:[file]}))act.append(btn('Compartir PDF',async()=>{try{await navigator.share({files:[file],title:'Entrega '+d.plate})}catch(e){if(e.name!=='AbortError')toast('Descarga el archivo y adjúntalo en WhatsApp.')}}));out.append(node('div','PDF listo. Guárdalo antes de cerrar esta pantalla. Si no aparece Compartir PDF, adjunta el archivo desde WhatsApp.','notice'),act);out.hidden=false;out.scrollIntoView({block:'nearest'})}catch(e){toast('Error al generar PDF: '+e.message)}finally{$('generate').disabled=false;$('reset').disabled=false}};
-$('reset').onclick=()=>{if(busy||!confirm('¿Limpiar los datos y fotografías? Guarda el PDF antes de continuar.'))return;HTMLFormElement.prototype.reset.call(form);el('date').value=today();photos={};renderPhotos();update();clearOutput();window.scrollTo(0,0)};
+
+$('reset').onclick = () => {
+    if (busy) {
+        toast('Espera a que termine el procesamiento.');
+        return;
+    }
+
+    HTMLFormElement.prototype.reset.call(form);
+    photos = {};
+    el('date').value = today();
+    renderPhotos();
+    update();
+    clearOutput();
+
+    window.scrollTo(0, 0);
+    toast('Nuevo reporte listo');
+};
 function conn(){$('connection').textContent=navigator.onLine?'Con conexión':'Sin conexión'}window.addEventListener('online',conn);window.addEventListener('offline',conn);conn();render();
 if(location.protocol==='https:'||location.hostname==='localhost'){if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('ready').textContent='Recursos offline preparados. Prueba reabrir en modo avión. Los datos no se guardan: descarga el PDF antes de cerrar.'}).catch(()=>{$('ready').textContent='No se pudo preparar el acceso offline. Mantén abierto el formulario y guarda el PDF.'})}}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('installRow').hidden=false});$('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('installRow').hidden=true}};
